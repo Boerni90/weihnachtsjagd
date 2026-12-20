@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Die Weihnachtsjagd</title>
+<style>
+:root{--bg:#1d3b2f;--bg2:#2c5443;--card:#f6f1e4;--ink:#1f2a24;--gold:#c9a13b;--red:#9b2c2c;--muted:#5b6a62}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Georgia,"Source Serif 4","Times New Roman",serif;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:24px}
+main{background:var(--card);max-width:560px;width:100%;border-radius:6px;padding:32px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.kicker{font-family:Arial,Helvetica,sans-serif;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-size:28px;margin:8px 0 16px;line-height:1.2}
+p{font-size:18px;line-height:1.5;margin:0 0 12px}
+.progress{display:flex;gap:8px;margin:0 0 24px}
+.dot{flex:1;height:6px;border-radius:3px;background:#d9d1bd}
+.dot.done{background:var(--gold)}
+.dot.current{background:var(--red)}
+form{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+label{display:block;width:100%;margin-bottom:6px}
+input{flex:1;min-width:0;font-size:18px;padding:12px 14px;border:2px solid #b8ae92;border-radius:4px;background:#fffdf7;font-family:inherit;color:var(--ink)}
+input:focus{outline:3px solid var(--gold);outline-offset:2px}
+button{font-family:Arial,Helvetica,sans-serif;font-size:16px;padding:12px 20px;border:0;border-radius:4px;background:var(--bg);color:#fff;cursor:pointer}
+button:hover{background:var(--bg2)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.secondary{background:transparent;color:var(--bg);border:2px solid var(--bg);margin-top:14px}
+button.secondary:hover{background:#e6dfcb}
+.msg{min-height:26px;margin-top:14px;font-family:Arial,Helvetica,sans-serif;font-size:16px}
+.wrong{color:var(--red)}
+.right{color:#2e6b3a}
+.hint{display:none;margin-top:16px;padding:12px 14px;border-left:4px solid var(--gold);background:#efe7cc;font-size:16px;line-height:1.4}
+.next{margin-top:20px;padding:14px;background:#fffdf7;border:1px solid #d9d1bd;border-radius:4px;font-size:17px}
+.voucher{font-size:24px;font-family:Arial,Helvetica,sans-serif;background:#fff;border:2px dashed var(--red);padding:16px;text-align:center;margin:16px 0;letter-spacing:.05em;word-break:break-all}
+.fade{animation:fade .4s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:480px){main{padding:22px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+
+<script>
+/* ==== EINSTELLUNGEN: hier anpassen ==== */
+const VOUCHER = "HIER-GUTSCHEINCODE-EINTRAGEN";
+const VOUCHER_INFO = "Dein Gutschein wartet auf dich. Einlösbar bei: NAME DES GESCHÄFTS, gültig bis: DATUM.";
+
+/* Stationen: Lösungen in answers (Groß- und Kleinschreibung und Leerzeichen werden ignoriert) */
+const STATIONS = [
+  {
+    title: "Die Knoten",
+    task: "Der Tower fragt, ob du mit 100 km/h im Landeanflug bist. Wie viele Knoten sind das, gerundet auf eine ganze Zahl? Der Pilot sagt dazu: Das ist mir zu langsam.",
+    answers: ["54"],
+    hint: "Ein Knoten entspricht einer Seemeile pro Stunde. Eine Seemeile hat 1,852 km.",
+    next: "Der nächste QR-Code hängt dort, wo deine Flugausrüstung aufbewahrt wird. Der Pilot sucht ihn natürlich vor dem Frühstück."
+  },
+  {
+    title: "Die Schutzleiter-Ader",
+    task: "Welche Farbe hat die Schutzleiter-Ader nach Norm? Die Antwort besteht aus zwei Farben, nicht aus einer.",
+    answers: ["gelbgrün", "grüngelb", "gelb/grün", "grün/gelb", "gelb-grün", "grün-gelb"],
+    hint: "Ein Elektriker sagt eher Gelb, aber das Grün ist auch dabei.",
+    next: "Der nächste Hinweis liegt dort, wo die Kältemittelflaschen auf den Ersatz warten."
+  },
+  {
+    title: "Das Normalobjektiv",
+    task: "Welche Brennweite in Millimetern gilt bei Vollformat als Normalobjektiv, weil sie dem menschlichen Auge ähnelt? Der Fotograf sagt dazu: Normal ist daran gar nichts.",
+    answers: ["50", "50mm", "50 mm"],
+    hint: "Die Zahl ist ein halbes Jahrhundert und steht auf fast jedem Festbrennweiten-Objektiv.",
+    next: "Der nächste QR-Code liegt dort, wo die Gitarre oder das Notenblatt steht."
+  },
+  {
+    title: "Das Inseltrio",
+    task: "Die Döntje Singers belebten 1984 die alten Lieder eines Norderneyer Trios wieder. Wie hieß dieses Trio aus den 50er und 60er Jahren? Der Name beginnt mit Strand.",
+    answers: ["strandloopers", "destrandloopers", "strandlopers", "destrandlopers"],
+    hint: "Der Name endet auf loopers. Die Gründung fand beim Stiftungsfest des MGV Eintracht statt.",
+    next: "Der letzte QR-Code wartet dort, wo deine Kamera liegt. Dort gibt es auch Gesang."
+  },
+  {
+    title: "Der absolute Nullpunkt",
+    task: "Wie viele Grad Celsius beträgt der absolute Nullpunkt, den kein Kältetechniker je erreicht? Gib die Zahl mit Vorzeichen an.",
+    answers: ["-273", "-273,15", "-273.15"],
+    hint: "Die Zahl liegt knapp unter minus dreihundert. Sie ist die Basis der Kelvin-Skala.",
+    next: null
+  }
+];
+
+/* ==== Logik ==== */
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s).trim().toLowerCase().replace(/\s+/g, "");
+
+function stationFromHash() {
+  const n = parseInt(location.hash.replace("#", ""), 10);
+  return (n >= 1 && n <= STATIONS.length) ? n : 0;
+}
+
+function progress(n) {
+  return '<div class="progress" aria-hidden="true">' + STATIONS.map((_, i) => {
+    const k = i + 1;
+    const cls = k < n ? "done" : (k === n ? "current" : "");
+    return '<span class="dot ' + cls + '"></span>';
+  }).join("") + "</div>";
+}
+
+function renderIntro() {
+  app.innerHTML = '<div class="fade">' +
+    '<p class="kicker">Weihnachtsjagd</p>' +
+    '<h1>Willkommen</h1>' +
+    '<p>Du bist auf der Suche nach deinem Geschenk. Jede Station hat eine kleine Aufgabe. Wenn du sie löst, verrät dir die Seite, wo du den nächsten QR-Code findest.</p>' +
+    '<p>Beginne mit dem QR-Code Nummer 1 und scanne ihn mit deinem Smartphone.</p>' +
+    '</div>';
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "de-DE";
+  u.rate = 0.95;
+  const voice = window.speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith("de"));
+  if (voice) u.voice = voice;
+  window.speechSynthesis.speak(u);
+}
+
+function renderStation(n) {
+  const s = STATIONS[n - 1];
+  let attempts = 0;
+  app.innerHTML = '<div class="fade">' +
+    progress(n) +
+    '<p class="kicker">Station ' + n + ' von ' + STATIONS.length + '</p>' +
+    '<h1>' + esc(s.title) + '</h1>' +
+    '<p>' + esc(s.task) + '</p>' +
+    '<form id="f" autocomplete="off">' +
+      '<label for="a" class="kicker">Deine Lösung</label>' +
+      '<input id="a" name="a" type="text" autocapitalize="off" spellcheck="false" required>' +
+      '<button type="submit">Prüfen</button>' +
+    '</form>' +
+    '<div id="msg" class="msg" role="status"></div>' +
+    '<div id="hint" class="hint">' + esc(s.hint) + '</div>' +
+    '<button type="button" class="secondary" id="speakBtn">Aufgabe vorlesen</button> ' +
+    '<button type="button" class="secondary" id="hintBtn">Hinweis anzeigen</button>' +
+    '</div>';
+
+  const form = document.getElementById("f");
+  const input = document.getElementById("a");
+  const msg = document.getElementById("msg");
+  const hint = document.getElementById("hint");
+  const hintBtn = document.getElementById("hintBtn");
+
+  function showHint() {
+    hint.style.display = "block";
+    hintBtn.style.display = "none";
+  }
+  hintBtn.addEventListener("click", showHint);
+
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const v = norm(input.value);
+    if (!v) { msg.className = "msg wrong"; msg.textContent = "Bitte gib eine Lösung ein."; return; }
+    if (s.answers.map(norm).includes(v)) {
+      renderSolved(n);
+      return;
+    }
+    attempts++;
+    msg.className = "msg wrong";
+    msg.textContent = "Leider nicht. Versuche es noch einmal.";
+    input.value = "";
+    input.focus();
+    if (attempts >= 2) {
+      showHint();
+    }
+  });
+}
+
+function renderSolved(n) {
+  const s = STATIONS[n - 1];
+  const last = n === STATIONS.length;
+  let extra;
+  if (last) {
+    extra = '<p>Glückwunsch, du hast alle Stationen gelöst.</p>' +
+      '<div class="voucher">' + esc(VOUCHER) + '</div>' +
+      '<p>' + esc(VOUCHER_INFO) + '</p>';
+  } else {
+    extra = '<div class="next"><strong>Nächster Hinweis:</strong> ' + esc(s.next) + '</div>';
+  }
+  app.innerHTML = '<div class="fade">' +
+    progress(n) +
+    '<p class="kicker">Station ' + n + ' von ' + STATIONS.length + ' gelöst</p>' +
+    '<h1>' + (last ? "Geschafft" : "Richtig") + '</h1>' +
+    '<p class="right">Die Lösung stimmt.</p>' +
+    extra +
+    '</div>';
+}
+
+function route() {
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  const n = stationFromHash();
+  if (n === 0) renderIntro();
+  else renderStation(n);
+}
+
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
