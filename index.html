@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De Wiehnachtsjagd</title>
+<style>
+:root{--black:#111;--yellow:#ffe600;--dark:#1b1b1b;--line:#111}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Arial,Helvetica,sans-serif;background:var(--black);color:var(--yellow);padding:24px 16px}
+main{max-width:620px;margin:0 auto}
+header{margin:8px 0 22px}
+header h1{font-size:30px;margin:6px 0 8px;line-height:1.2;color:var(--yellow)}
+header p{margin:0;font-size:17px;line-height:1.45;color:#f5f0c8}
+.kicker{font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 4px;color:#111;opacity:.8}
+.card{background:var(--yellow);color:var(--black);border-radius:4px;padding:22px 24px;margin-bottom:16px;border-left:12px solid var(--black);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.card h2{font-size:22px;margin:6px 0 10px;line-height:1.25}
+.card.locked{opacity:.45}
+.card.done{background:#fff3a6}
+.card.done h2{margin-bottom:0}
+.task{font-size:17px;line-height:1.5;margin:0 0 14px}
+.badge{font-size:14px;font-weight:bold;color:var(--black)}
+.locked-note{font-size:14px;margin:6px 0 0}
+button{font-family:Arial,Helvetica,sans-serif;font-size:16px;padding:12px 18px;border:0;border-radius:3px;background:var(--black);color:var(--yellow);cursor:pointer;margin:4px 6px 4px 0;font-weight:bold}
+button:hover{background:#333}
+button:focus-visible,input:focus-visible{outline:3px solid var(--black);outline-offset:2px}
+button.secondary{background:transparent;color:var(--black);border:2px solid var(--black)}
+button.secondary:hover{background:#fff3a6}
+button.opt{display:block;width:100%;text-align:left;background:#fffdf0;color:var(--black);border:2px solid var(--black);margin:8px 0;font-size:17px;font-weight:normal}
+button.opt:hover{background:#fff3a6}
+input[type=text]{font-size:18px;padding:12px 14px;border:2px solid var(--black);border-radius:3px;background:#fffdf0;color:var(--black);font-family:inherit;width:100%;max-width:240px}
+form{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.msg{min-height:24px;margin-top:10px;font-size:16px;font-weight:bold}
+.wrong{color:#b00000}
+.hint{display:none;margin-top:12px;padding:12px 14px;background:var(--black);color:var(--yellow);font-size:16px;line-height:1.4}
+.hint.show{display:block}
+input[type=range]{width:100%;accent-color:var(--black)}
+.readout{font-size:24px;font-weight:bold;margin:8px 0}
+.final{text-align:center;padding:36px 24px}
+.final p{font-size:22px;line-height:1.5;margin:0;font-weight:bold}
+.fine{font-size:13px;color:#f5f0c8;margin-top:18px;text-align:center}
+.fine button{background:transparent;color:var(--yellow);border:1px solid var(--yellow);font-size:13px;padding:6px 10px}
+.fade{animation:fade .4s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:480px){.card{padding:18px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker" style="color:var(--yellow)">Wiehnachtsjagd</p>
+    <h1>Willkamen op de Jagd</h1>
+    <p>Lös de Opgaven een na de anner. Elk richtig Antwoord maakt de neegste Opgaav free.</p>
+  </header>
+  <div id="list" aria-live="polite"></div>
+  <div class="fine"><button type="button" id="reset">Fortschritt op Null setten</button></div>
+</main>
+
+<script>
+/* Aufgaben: Lösungen stehen direkt im Code */
+const FINAL_TEXT = "Dat Geschenk is in de ole Köken versteken.";
+
+const stations = [
+  {
+    title: "De Champions-League-Finale",
+    text: "1997 wunn de BVB dat Finale vun de Champions League in München. Gegen welken italieenschen Klubb?",
+    hint: "De Klubb kümmt ut Turin.",
+    build(body, ok, fail) {
+      body.innerHTML = '<form><input type="text" id="ans" aria-label="Antwoord" autocomplete="off"><button type="submit">Kieken</button></form>';
+      body.querySelector("form").addEventListener("submit", e => {
+        e.preventDefault();
+        const v = body.querySelector("#ans").value.toLowerCase().replace(/\s+/g, "");
+        ["juventus", "juve", "turin", "juventusturin", "juventusturin"].includes(v) ? ok() : fail();
+      });
+    }
+  },
+  {
+    title: "De Wappendeert",
+    text: "Welk Wappendeert hett de BSV Holzhausen? De Verein sitt in Holzhausen bi Georgsmarienhütte.",
+    hint: "De Vereinsfarben sünd Blau un Witt, un dat Wappen is een Peerd.",
+    build(body, ok, fail) {
+      const opts = [["insprungen", "Een insprungen Peerd"], ["adler", "De Adler"], ["loewe", "De Löwe"], ["hirsch", "De Hirsch"]];
+      body.innerHTML = opts.map(o => '<button type="button" class="opt" data-v="' + o[0] + '">' + o[1] + '</button>').join("");
+      body.querySelectorAll("button.opt").forEach(b => {
+        b.addEventListener("click", () => b.dataset.v === "insprungen" ? ok() : fail());
+      });
+    }
+  },
+  {
+    title: "De Meisterschapen",
+    text: "Wo vööl düütsche Titels hett de BVB all wunnen? Stell de Regler op de Tahl.",
+    hint: "Dat sünd mehr as sös, aver minner as teihn.",
+    build(body, ok, fail) {
+      body.innerHTML = '<label class="kicker" for="mt">Titels</label>' +
+        '<input type="range" id="mt" min="0" max="15" value="0" step="1">' +
+        '<div class="readout"><span id="mtv">0</span></div>' +
+        '<button type="button" id="chk">Kieken</button>';
+      const r = body.querySelector("#mt");
+      r.addEventListener("input", () => { body.querySelector("#mtv").textContent = r.value; });
+      body.querySelector("#chk").addEventListener("click", () => parseInt(r.value, 10) === 8 ? ok() : fail());
+    }
+  },
+  {
+    title: "De Borkum-Brauch",
+    text: "Op Borkum gifft dat jedes Johr een ollen Nikolaus-Brauch. Wat heet de Figur, de dorbi dör den Oort trekt?",
+    hint: "De Naam klingt na Klaas, de plattdüütsche Kortform vun Nikolaus.",
+    build(body, ok, fail) {
+      body.innerHTML = '<form><input type="text" id="ans" aria-label="Antwoord" autocomplete="off"><button type="submit">Kieken</button></form>';
+      body.querySelector("form").addEventListener("submit", e => {
+        e.preventDefault();
+        const v = body.querySelector("#ans").value.toLowerCase().replace(/\s+/g, "");
+        ["klaasohm"].includes(v) ? ok() : fail();
+      });
+    }
+  }
+];
+
+/* Zustand */
+const KEY = "dortmund-jagd-v1";
+const list = document.getElementById("list");
+const attempts = {};
+let solved = [];
+try { solved = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { solved = []; }
+const saveState = () => { try { localStorage.setItem(KEY, JSON.stringify(solved)); } catch (e) {} };
+const currentIndex = () => { const i = stations.findIndex((_, k) => !solved.includes(k)); return i === -1 ? stations.length : i; };
+
+function solve(i) {
+  if (!solved.includes(i)) solved.push(i);
+  saveState();
+  render();
+}
+
+function fail(i, card) {
+  attempts[i] = (attempts[i] || 0) + 1;
+  const msg = card.querySelector(".msg");
+  msg.className = "msg wrong";
+  msg.textContent = "Helaas nich. Versöök dat noch mal.";
+  if (attempts[i] >= 2) card.querySelector(".hint").classList.add("show");
+}
+
+function render() {
+  const cur = currentIndex();
+  list.innerHTML = "";
+  stations.forEach((s, i) => {
+    const isDone = solved.includes(i);
+    const isLocked = i > cur;
+    const card = document.createElement("section");
+    card.className = "card fade" + (isDone ? " done" : "") + (isLocked ? " locked" : "");
+    card.innerHTML = '<p class="kicker">Station ' + (i + 1) + ' vun ' + stations.length + '</p>' +
+      '<h2>' + s.title + '</h2>';
+
+    if (isDone) {
+      card.insertAdjacentHTML("beforeend", '<p class="badge">Lööst</p>');
+    } else if (isLocked) {
+      card.insertAdjacentHTML("beforeend", '<p class="locked-note">Warrt free schalt, so bald Station ' + i + ' lööst is.</p>');
+    } else {
+      card.insertAdjacentHTML("beforeend",
+        '<p class="task">' + s.text + '</p>' +
+        '<div class="body"></div>' +
+        '<div class="msg" role="status"></div>' +
+        '<div class="hint">' + s.hint + '</div>' +
+        '<button type="button" class="secondary hintbtn">Tipp wiesen</button>');
+      const body = card.querySelector(".body");
+      s.build(body, () => solve(i), () => fail(i, card));
+      card.querySelector(".hintbtn").addEventListener("click", e => {
+        card.querySelector(".hint").classList.add("show");
+        e.currentTarget.hidden = true;
+      });
+    }
+    list.appendChild(card);
+  });
+
+  if (cur >= stations.length) {
+    const end = document.createElement("section");
+    end.className = "card final fade";
+    end.innerHTML = '<p>' + FINAL_TEXT + '</p>';
+    list.appendChild(end);
+  }
+}
+
+document.getElementById("reset").addEventListener("click", () => {
+  if (!confirm("Fortschritt werklich op Null setten?")) return;
+  solved = [];
+  Object.keys(attempts).forEach(k => delete attempts[k]);
+  saveState();
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
